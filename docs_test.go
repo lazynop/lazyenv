@@ -229,9 +229,7 @@ func TestDocsStateCurrentCounts(t *testing.T) {
 }
 
 func TestDocsStateTheVarListMinimum(t *testing.T) {
-	flag, ok := reflect.TypeOf(cli).FieldByName("FileListWidth")
-	require.True(t, ok, "cli has no FileListWidth field to read the --file-list-width help from")
-	surfaces := map[string]string{"the --file-list-width help": flag.Tag.Get("help")}
+	surfaces := map[string]string{"the --file-list-width help": flagHelps(t)["file-list-width"]}
 	for _, path := range []string{"docs/configuration.md", "docs/usage.md", "examples/config/full.toml"} {
 		surfaces[path] = docstest.ReadFile(t, path)
 	}
