@@ -14,8 +14,17 @@ func (a App) confirmRenameFile() (tea.Model, tea.Cmd) {
 	src := a.fileOpSource
 	a.fileOpSource = nil
 
+	if src == nil {
+		return a, nil
+	}
+	prefill := a.fileInput
+	prefill.SetValue(src.Name)
+	if a.fileInput.Value() == prefill.Value() {
+		return a, nil
+	}
+
 	name := strings.TrimSpace(a.fileInput.Value())
-	if name == "" || src == nil || name == src.Name {
+	if name == "" || name == src.Name {
 		return a, nil
 	}
 

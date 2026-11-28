@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -79,7 +81,7 @@ func TestRenameFile_SameNameNoOp(t *testing.T) {
 	app.config.NoGitCheck = true
 	app.mode = ModeRenameFile
 	app.fileOpSource = f
-	app.fileInput.SetValue(".env")
+	app.fileInput.SetValue(".env ")
 
 	result, _ := app.confirmRenameFile()
 	app = result.(App)
@@ -178,4 +180,80 @@ func TestRenameFile_UpdatesBackupTracking(t *testing.T) {
 	newPath := filepath.Join(dir, ".env.local")
 	assert.False(t, app.backupAttempted[path])
 	assert.True(t, app.backupAttempted[newPath])
+}
+
+var namesWithControlCharactersOrSpaces = []struct {
+	name  string
+	file  string
+	shown string
+}{
+	{"tab inside", ".env.a\tb", ".env.a b"},
+	{"tab at the end", ".env.local\t", ".env.local "},
+	{"line break inside", ".env.a\nb", ".env.a b"},
+	{"line break at the end", ".env.local\n", ".env.local "},
+	{"escape inside", ".env.a\x1bb", ".env.ab"},
+	{"C1 control inside", ".env.a\u0085b", ".env.ab"},
+	{"invalid byte inside", ".env.a\xffb", ".env.ab"},
+	{"space at the end", ".env.local ", ".env.local "},
+}
+
+func renameFixture(t *testing.T, file string) (App, *model.EnvFile, string) {
+	t.Helper()
+	dir := t.TempDir()
+	f := writeAndParse(t, filepath.Join(dir, file), "FOO=bar\n")
+	app := newTestApp([]*model.EnvFile{f})
+	app.config.Dir = dir
+	app.config.NoGitCheck = true
+	app.focus = FocusFiles
+	return app, f, dir
+}
+
+func TestRenameFileLeavesAnUntouchedNameAlone(t *testing.T) {
+	for _, c := range namesWithControlCharactersOrSpaces {
+		t.Run(c.name, func(t *testing.T) {
+			app, f, dir := renameFixture(t, c.file)
+			path := filepath.Join(dir, c.file)
+
+			app = press(app, "R")
+			require.Equal(t, c.shown, app.fileInput.Value())
+			app = press(app, "enter")
+
+			assert.FileExists(t, path, "the file must keep its name on disk")
+			assert.NoFileExists(t, filepath.Join(dir, strings.TrimSpace(c.shown)))
+			assert.Equal(t, c.file, f.Name)
+			assert.Equal(t, path, f.Path)
+			assert.NotContains(t, app.statusBar.Message, "Renamed")
+		})
+	}
+}
+
+func TestRenameFileRenamesAControlCharacterOrSpaceNameOnceEdited(t *testing.T) {
+	for _, c := range namesWithControlCharactersOrSpaces {
+		t.Run(c.name, func(t *testing.T) {
+			app, f, dir := renameFixture(t, c.file)
+			path := filepath.Join(dir, c.file)
+
+			app = press(app, "R", "x", "enter")
+
+			newPath := filepath.Join(dir, c.shown+"x")
+			assert.FileExists(t, newPath)
+			assert.NoFileExists(t, path)
+			assert.Equal(t, c.shown+"x", f.Name)
+			assert.Contains(t, app.statusBar.Message, "Renamed")
+		})
+	}
+}
+
+func TestRenameFileRenamesOnceOnlyTheTrailingCharacterIsDeleted(t *testing.T) {
+	for _, file := range []string{".env.local\t", ".env.local\n", ".env.local "} {
+		t.Run(fmt.Sprintf("%q", file), func(t *testing.T) {
+			app, f, dir := renameFixture(t, file)
+
+			submitFileName(app, "R", ".env.local")
+
+			assert.FileExists(t, filepath.Join(dir, ".env.local"))
+			assert.NoFileExists(t, filepath.Join(dir, file))
+			assert.Equal(t, ".env.local", f.Name)
+		})
+	}
 }
