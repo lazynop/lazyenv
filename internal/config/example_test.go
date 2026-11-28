@@ -7,8 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	toml "github.com/pelletier/go-toml/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lazynop/lazyenv/internal/docstest"
 )
 
 var (
@@ -21,6 +24,16 @@ func TestExampleDocumentsEveryKey(t *testing.T) {
 	require.NoError(t, err)
 
 	checkKeysDocumented(t, exampleKeys(string(data)), "", reflect.TypeFor[Config]())
+}
+
+func TestExampleStatesTheDefaults(t *testing.T) {
+	cfg := DefaultConfig()
+	require.NoError(t, toml.Unmarshal([]byte(docstest.ReadFile(t, "examples/config/full.toml")), &cfg))
+
+	want := DefaultConfig()
+	valueHeuristic := want.Secrets.ValueHeuristicEnabled()
+	want.Secrets.ValueHeuristic = &valueHeuristic
+	assert.Equal(t, want, cfg, "examples/config/full.toml sets a value other than DefaultConfig's")
 }
 
 func checkKeysDocumented(t *testing.T, documented map[string]bool, table string, typ reflect.Type) {

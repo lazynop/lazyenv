@@ -14,7 +14,10 @@ import (
 	"github.com/lazynop/lazyenv/internal/docstest"
 )
 
-var valueEntropyRuleRe = regexp.MustCompile(`^Values ≥(\d+) chars .* entropy ≥(\d+(?:\.\d+)?) bits/char`)
+var (
+	valueEntropyRuleRe   = regexp.MustCompile(`^Values ≥(\d+) chars .* entropy ≥(\d+(?:\.\d+)?) bits/char`)
+	exampleTokenLengthRe = regexp.MustCompile(`values ≥(\d+) chars`)
+)
 
 func TestConfigurationDocumentsTheBuiltinSecretRules(t *testing.T) {
 	rules := docstest.Subsection(t, docstest.ReadFile(t, "docs/configuration.md"), "[secrets]", "Built-in detection rules")
@@ -40,4 +43,12 @@ func TestConfigurationDocumentsTheBuiltinSecretRules(t *testing.T) {
 	threshold, err := strconv.ParseFloat(m[2], 64)
 	require.NoError(t, err)
 	assert.Equal(t, EntropyThreshold, threshold, "docs/configuration.md states the wrong entropy threshold")
+}
+
+func TestExampleStatesTheTokenMinimumLength(t *testing.T) {
+	var stated string
+	if m := exampleTokenLengthRe.FindStringSubmatch(docstest.ReadFile(t, "examples/config/full.toml")); m != nil {
+		stated = m[1]
+	}
+	assert.Equal(t, strconv.Itoa(tokenMinLength), stated, "examples/config/full.toml states the wrong minimum length of a token-like value (\"values ≥N chars\")")
 }

@@ -40,6 +40,8 @@ var (
 	goModRe                      = regexp.MustCompile(`(?m)^go (\d+\.\d+)`)
 	terminalRe                   = regexp.MustCompile(`at least (\d+)x(\d+)`)
 	varListMinRe                 = regexp.MustCompile("terminal width (?:minus|-) `?(\\d+)")
+	statedMinimumRe              = regexp.MustCompile(`\bmin (\d+)`)
+	statedDefaultRe              = regexp.MustCompile(`\(default:? (\w+)\)`)
 	helpKeyColumnToLastWideGapRe = regexp.MustCompile(`^ {2}(\S.*\S|\S) {2,}\S`)
 )
 
@@ -239,6 +241,70 @@ func TestDocsStateTheVarListMinimum(t *testing.T) {
 			assert.Equal(t, strconv.Itoa(config.VarListMinWidth), m[1], "%s states the wrong width the variables panel keeps", name)
 		}
 	}
+}
+
+func TestDocsStateTheLayoutMinimums(t *testing.T) {
+	type stated struct {
+		text    string
+		minimum int
+	}
+	surfaces := map[string]stated{}
+	example := docstest.ReadFile(t, "examples/config/full.toml")
+	for name, minimum := range layoutMinimums {
+		surfaces["the "+name+" line of examples/config/full.toml"] = stated{docstest.LineStartingWith(t, example, name+" "), minimum}
+	}
+	usage := docstest.ReadFile(t, "docs/usage.md")
+	surfaces["the --file-list-width row of docs/usage.md"] = stated{docstest.RowText(t, usage, "Long form", "--file-list-width"), config.FileListMinWidth}
+	surfaces["the --file-list-width help"] = stated{flagHelps(t)["file-list-width"], config.FileListMinWidth}
+
+	for _, where := range slices.Sorted(maps.Keys(surfaces)) {
+		var minimum string
+		if m := statedMinimumRe.FindStringSubmatch(surfaces[where].text); m != nil {
+			minimum = m[1]
+		}
+		assert.Equal(t, strconv.Itoa(surfaces[where].minimum), minimum, "%s states the wrong minimum (\"min N\")", where)
+	}
+}
+
+var defaultWordValues = map[string]string{"on": "true", "enabled": "true", "off": "false", "disabled": "false"}
+
+func TestDocsStateTheFlagDefaults(t *testing.T) {
+	defaults := config.DefaultConfig()
+	defaultByFlag := map[string]bool{"session-summary": defaults.SessionSummary, "group": defaults.Group}
+	usage := docstest.ReadFile(t, "docs/usage.md")
+	helps := flagHelps(t)
+	for _, name := range slices.Sorted(maps.Keys(defaultByFlag)) {
+		surfaces := map[string]string{
+			"the --" + name + " row of docs/usage.md": docstest.RowText(t, usage, "Long form", "--"+name),
+			"the --" + name + " help":                 helps[name],
+		}
+		for _, where := range slices.Sorted(maps.Keys(surfaces)) {
+			assert.Equal(t, strconv.FormatBool(defaultByFlag[name]), statedDefault(surfaces[where]),
+				"%s states the wrong default (\"(default on)\", \"(default: enabled)\", \"(default off)\"...)", where)
+		}
+	}
+}
+
+func statedDefault(text string) string {
+	m := statedDefaultRe.FindStringSubmatch(text)
+	if m == nil {
+		return ""
+	}
+	if value, ok := defaultWordValues[m[1]]; ok {
+		return value
+	}
+	return m[1]
+}
+
+func flagHelps(t *testing.T) map[string]string {
+	t.Helper()
+	flagParser, err := kong.New(&cli)
+	require.NoError(t, err)
+	helps := map[string]string{}
+	for _, f := range flagParser.Model.Flags {
+		helps[f.Name] = f.Help
+	}
+	return helps
 }
 
 var helpDocSections = map[string][]string{

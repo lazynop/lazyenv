@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	toml "github.com/pelletier/go-toml/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -46,25 +45,6 @@ func TestDefaultFilePatterns(t *testing.T) {
 
 	assert.Equal(t, []string{".env", ".env.*", "*.env"}, f.Include)
 	assert.Equal(t, []string{"*.bak"}, f.Exclude)
-}
-
-func TestTomlTagsMatchExample(t *testing.T) {
-	data, err := os.ReadFile("../../examples/config/full.toml")
-	require.NoError(t, err)
-
-	cfg := DefaultConfig()
-	err = toml.Unmarshal(data, &cfg)
-	require.NoError(t, err)
-
-	assert.Equal(t, "position", cfg.Sort)
-	assert.False(t, cfg.Group)
-	assert.False(t, cfg.Recursive)
-	assert.Equal(t, 30, cfg.Layout.VarListMaxKeyWidth)
-	assert.Equal(t, 25, cfg.Layout.DiffMaxKeyWidth)
-	assert.Equal(t, []string{".env", ".env.*", "*.env"}, cfg.Files.Include)
-	assert.Equal(t, []string{"*.bak"}, cfg.Files.Exclude)
-	assert.Equal(t, 2*time.Second, cfg.Layout.MessageTimeout, `toml:"-" fields keep the defaults the file was unmarshaled over`)
-	assert.Equal(t, 3*time.Second, cfg.Layout.ErrorMessageTimeout, `toml:"-" fields keep the defaults the file was unmarshaled over`)
 }
 
 func isolateFromUserConfig(t *testing.T) {
