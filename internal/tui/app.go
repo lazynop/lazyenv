@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
@@ -261,11 +262,32 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseWheelMsg:
 		return a.handleMouseWheel(msg), nil
 
+	case tea.PasteMsg:
+		return a.handlePaste(msg)
+
 	case tea.KeyPressMsg:
 		return a.handleKey(msg)
 	}
 
 	return a, nil
+}
+
+func (a App) handlePaste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
+	_, input := a.inputBar()
+	if input == nil {
+		return a, nil
+	}
+	msg.Content = strings.TrimSuffix(strings.TrimSuffix(msg.Content, "\n"), "\r")
+	if strings.IndexFunc(msg.Content, unicode.IsControl) >= 0 {
+		cmd := a.flashWarning("Paste a single line without control characters")
+		return a, cmd
+	}
+	var cmd tea.Cmd
+	*input, cmd = input.Update(msg)
+	if a.mode == ModeSearching {
+		a.varList.SetSearch(input.Value())
+	}
+	return a, cmd
 }
 
 func (a App) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
