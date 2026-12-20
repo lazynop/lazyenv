@@ -31,7 +31,7 @@ func tooSmallInput(width, height int, msg tea.Msg) (handled bool, cmd tea.Cmd) {
 			return true, tea.Quit
 		}
 		return true, nil
-	case tea.MouseMsg:
+	case tea.MouseMsg, tea.PasteMsg:
 		return true, nil
 	}
 	return false, nil
